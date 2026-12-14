@@ -6,7 +6,7 @@ spring:
     name: data-sync-lab
   data:
     valkey:
-      host: 47.114.87.211
+      host: 192.168.31.103
       port: 6379
       password: valkey.xujiajun945
       database: 0
@@ -25,9 +25,9 @@ spring:
 data-sync-lab:
   data-source:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    jdbc-url: jdbc:mysql://47.114.87.211:3306/data_sync_lab?useAffectedRows=true&autoReconnect=true&useUnicode=true&characterEncoding=utf-8
+    jdbc-url: jdbc:mysql://192.168.31.103:3306/data_sync_lab?useAffectedRows=true&autoReconnect=true&useUnicode=true&characterEncoding=utf-8
     username: root
-    password: xujiajun945
+    password: root
     # === HikariCP 连接池核心配置 ===
     pool-name: DataLabHikariPool           # 连接池名称（日志和监控里方便定位）
     minimum-idle: 5                        # 最小空闲连接数（建议与最大连接数接近或设小一点）
@@ -39,3 +39,11 @@ data-sync-lab:
     validation-timeout: 5000               # 校验连接有效性的超时时间（毫秒，默认 5 秒）
     auto-commit: true                      # 是否自动提交事务（默认 true）
     leak-detection-threshold: 60000        # 连接泄漏检测阈值（毫秒，连接借出超过 60 秒未归还就打 WARN 堆栈；0 表示关闭）
+  elasticsearch:
+    ssl-context-ca-fingerprint: C4623170E71B56CE1949388AD803ED7D91F89C5AFE2BE3B5637BA3D36940FEE8
+    host: https://192.168.31.103:9200
+    username: elastic
+    password: elastic
+  rocketmq:
+    endpoints: http://192.168.31.103:9876
+    request-timeout: 3

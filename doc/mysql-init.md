@@ -12,6 +12,23 @@
 | `version` | `BIGINT NOT NULL DEFAULT 1` | 核心：每次修改原子 `+1`，传给 ES `VersionType.External` 防乱序覆盖 |
 | `update_time` | `DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)` | 加普通索引 `idx_update_time`，供后续 24h 离线对账快速扫描 |
 
+```sql
+CREATE TABLE t_product (
+    id BIGINT AUTO_INCREMENT COMMENT '商品主键',
+    title VARCHAR(255) NOT NULL DEFAULT '' COMMENT '商品标题（低频静态 → 同步 ES）',
+    brand VARCHAR(64) NOT NULL DEFAULT '' COMMENT '品牌（同步 ES）',
+    category VARCHAR(64) NOT NULL DEFAULT '' COMMENT '类目（同步 ES）',
+    price DECIMAL(10, 2) NOT NULL DEFAULT 0.00 COMMENT '基础价（同步 ES 做价格区间过滤）',
+    sales INT NOT NULL DEFAULT 0 COMMENT '累计销量',
+    status TINYINT NOT NULL DEFAULT 1 COMMENT ' 1=在售，0=下架',
+    version BIGINT NOT NULL DEFAULT 1 COMMENT  '核心：每次修改原子 +1，传给 ES VersionType.External 防乱序覆盖',
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '加普通索引 `idx_update_time`，供后续 24h 离线对账快速扫描',
+    PRIMARY KEY (id),
+    KEY idx_update_time(update_time)
+) ENGINE = innoDB DEFAULT CHARACTER SET = utf8mb4 COMMENT '商品主表';
+```
+
 2. 本地消息表 t_sync_outbox（第 2 节用，顺手一起建好）
 
 | 字段名 | 类型与约束 | 说明 / 设计意图 |
@@ -27,6 +44,25 @@
 | `create_time` | `DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)` | 创建时间 |
 | `update_time` | `DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)` | 更新时间 |
 
+```sql
+CREATE TABLE t_sync_outbox (
+    id BIGINT AUTO_INCREMENT COMMENT '事件主键',
+    aggregate_id BIGINT NOT NULL DEFAULT 0 COMMENT '业务主键 `product_id`（加普通索引）',
+    op_type VARCHAR(16) NOT NULL DEFAULT '' COMMENT '操作类型：`UPSERT` / `DELETE`',
+    biz_version BIGINT NOT NULL DEFAULT 0 COMMENT '本次变更对应的商品 `version`',
+    status VARCHAR(16) NOT NULL DEFAULT 'PENDING' COMMENT '`PENDING`（待发）/ `SENT`（已发）/ `DEAD`（超限死信）',
+    retry_count INT NOT NULL DEFAULT 0 COMMENT '最近一次投递失败原因',
+    next_retry_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT ' 下次允许投递时间（指数退避）；建联合索引 `(status, next_retry_time)` ',
+    last_error VARCHAR(512) NULL COMMENT '最近一次投递失败原因',
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    PRIMARY KEY (id),
+    KEY idx_aggregate_id(aggregate_id),
+    KEY uk_status_next_retry_time(status, next_retry_time)
+) ENGINE = innoDB DEFAULT CHARACTER SET = utf8mb4 COMMENT '本地消息表';
+```
+
+3. 25条商品信息插入
 ```sql
 INSERT INTO t_product (id, title, brand, category, price, sales, status, version, update_time) VALUES
 -- 一、耳机（10条：高/中/低价位 + 4品牌 + 下架 + 同销量平局 + 无“耳机”二字 + 高销量配件干扰）

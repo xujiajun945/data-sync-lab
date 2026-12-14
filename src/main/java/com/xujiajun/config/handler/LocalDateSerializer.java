@@ -1,5 +1,6 @@
 package com.xujiajun.config.handler;
 
+import com.xujiajun.model.constant.GlobalConstant;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.SerializationContext;
@@ -10,7 +11,7 @@ import java.time.format.DateTimeFormatter;
 
 public class LocalDateSerializer extends StdSerializer<LocalDate> {
 
-    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern(GlobalConstant.DEFAULT_DATE_PATTERN);
 
     public LocalDateSerializer() {
         super(LocalDate.class);
