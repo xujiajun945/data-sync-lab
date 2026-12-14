@@ -4,3 +4,38 @@ server:
 spring:
   application:
     name: data-sync-lab
+  data:
+    valkey:
+      host: 47.114.87.211
+      port: 6379
+      password: valkey.xujiajun945
+      database: 0
+      connect-timeout: 1000ms
+      timeout: 1000ms
+      client-name: ${spring.application.name}
+      client-type: lettuce
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 10
+          max-idle: 10
+          max-wait: -1ms
+          min-idle: 0
+
+data-sync-lab:
+  data-source:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    jdbc-url: jdbc:mysql://47.114.87.211:3306/data_sync_lab?useAffectedRows=true&autoReconnect=true&useUnicode=true&characterEncoding=utf-8
+    username: root
+    password: xujiajun945
+    # === HikariCP 连接池核心配置 ===
+    pool-name: DataLabHikariPool           # 连接池名称（日志和监控里方便定位）
+    minimum-idle: 5                        # 最小空闲连接数（建议与最大连接数接近或设小一点）
+    maximum-pool-size: 20                  # 最大连接数（按并发调整，并非越大越好）
+    connection-timeout: 30000              # 等待获取连接的最大超时时间（毫秒，默认 30 秒）
+    idle-timeout: 600000                   # 空闲连接最长存活时间（毫秒，默认 10 分钟；仅在 minimum-idle < maximum-pool-size 时生效）
+    max-lifetime: 1800000                  # 连接最大生命周期（毫秒，默认 30 分钟；务必比 MySQL 的 wait_timeout 至少小 30 秒）
+    keepalive-time: 300000                 # 定期保活探测间隔（毫秒，5 分钟；防止空闲连接被防火墙/MySQL 静默断开，需小于 max-lifetime）
+    validation-timeout: 5000               # 校验连接有效性的超时时间（毫秒，默认 5 秒）
+    auto-commit: true                      # 是否自动提交事务（默认 true）
+    leak-detection-threshold: 60000        # 连接泄漏检测阈值（毫秒，连接借出超过 60 秒未归还就打 WARN 堆栈；0 表示关闭）
