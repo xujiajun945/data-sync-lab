@@ -45,5 +45,5 @@ data-sync-lab:
     username: elastic
     password: elastic
   rocketmq:
-    endpoints: http://192.168.31.103:9876
+    endpoints: http://192.168.31.103:8081
     request-timeout: 3

@@ -3,21 +3,34 @@
 <mapper namespace="com.xujiajun.dal.dao.SyncOutboxMapper">
 
     <resultMap id="BaseResultMap" type="com.xujiajun.model.SyncOutbox">
-        <id property="id" column="id" javaType="Long"/>
-        <result property="aggregateId" column="aggregate_id" javaType="Long"/>
-        <result property="opType" column="op_type" javaType="String"/>
-        <result property="bizVersion" column="biz_version" javaType="Long"/>
-        <result property="status" column="status" javaType="String" />
-        <result property="retryCount" column="retry_count" javaType="Integer" />
-        <result property="nextRetryTime" column="next_retry_time" javaType="LocalDateTime" />
-        <result property="lastError" column="last_error" javaType="String" />
-        <result property="createTime" column="create_time" javaType="LocalDateTime" />
-        <result property="updateTime" column="update_time" javaType="LocalDateTime" />
+        <id property="id" column="id" />
+        <result property="aggregateId" column="aggregate_id" />
+        <result property="opType" column="op_type" />
+        <result property="bizVersion" column="biz_version" />
+        <result property="status" column="status" />
+        <result property="retryCount" column="retry_count" />
+        <result property="nextRetryTime" column="next_retry_time" />
+        <result property="lastError" column="last_error" />
+        <result property="createTime" column="create_time" />
+        <result property="updateTime" column="update_time" />
     </resultMap>
 
     <sql id="BaseColumnList" >
         id, aggregate_id, op_type, biz_version, `status`, retry_count, next_retry_time, last_error, create_time, update_time
     </sql>
+
+    <select id="SchedulingList" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumnList"/>
+        FROM
+            data_sync_lab.t_sync_outbox
+        WHERE
+            `status` IN ('NEW', 'FAILED')
+            AND next_retry_time &lt;= NOW()
+        ORDER BY
+            id ASC
+        LIMIT #{number}
+    </select>
 
     <insert id="insert" useGeneratedKeys="true" keyColumn="id" keyProperty="id" parameterType="com.xujiajun.model.SyncOutbox">
         INSERT INTO
@@ -82,4 +95,42 @@
             </if>
         </trim>
     </insert>
+
+    <update id="updateById" parameterType="com.xujiajun.model.SyncOutbox">
+        UPDATE
+            data_sync_lab.t_sync_outbox
+        SET
+            <trim suffixOverrides=",">
+                <if test="aggregateId != null">
+                    aggregate_id = #{aggregateId},
+                </if>
+                <if test="opType != null">
+                    op_type = #{opType},
+                </if>
+                <if test="bizVersion != null">
+                    biz_version = #{bizVersion},
+                </if>
+                <if test="status != null">
+                    `status` = #{status},
+                </if>
+                <if test="retryCount != null">
+                    retry_count = #{retryCount},
+                </if>
+                <if test="nextRetryTime != null">
+                    next_retry_time = #{nextRetryTime},
+                </if>
+                <if test="lastError != null">
+                    last_error = #{lastError},
+                </if>
+                <if test="createTime != null">
+                    create_time = #{createTime},
+                </if>
+                <if test="updateTime != null">
+                    update_time = #{updateTime},
+                </if>
+            </trim>
+        WHERE
+            id = #{id}
+    </update>
+
 </mapper>

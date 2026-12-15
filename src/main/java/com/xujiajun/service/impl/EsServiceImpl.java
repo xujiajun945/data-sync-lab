@@ -1,15 +1,14 @@
 package com.xujiajun.service.impl;
 
-import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.ElasticsearchException;
-import co.elastic.clients.elasticsearch._types.Result;
-import co.elastic.clients.elasticsearch._types.VersionType;
-import co.elastic.clients.elasticsearch.core.IndexResponse;
 import com.xujiajun.dal.dao.ProductMapper;
 import com.xujiajun.dal.dao.SyncOutboxMapper;
+import com.xujiajun.manager.EsManager;
 import com.xujiajun.model.ProductEsDoc;
 import com.xujiajun.model.SyncOutbox;
 import com.xujiajun.service.EsService;
+import com.xujiajun.util.TxUtils;
+import io.valkey.springframework.data.valkey.core.ValkeyTemplate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -26,7 +25,10 @@ import java.time.LocalDateTime;
 public class EsServiceImpl implements EsService {
 
     @Autowired
-    private ElasticsearchClient esClient;
+    private EsManager esManager;
+
+    @Autowired
+    private ValkeyTemplate<String, Object> valkeyTemplate;
 
     @Autowired
     private ProductMapper productMapper;
@@ -42,16 +44,7 @@ public class EsServiceImpl implements EsService {
         esDoc.setPrice(price);
 
         try {
-            IndexResponse indexResponse = esClient.index(builder -> builder
-                    .index("mall_product")
-                    .id(String.valueOf(esDoc.getId()))
-                    .version(esDoc.getVersion())
-                    .versionType(VersionType.External)
-                    .document(esDoc)
-            );
-            Result result = indexResponse.result();
-            String s = result.jsonValue();
-            log.info(s);
+            esManager.updateProduct(esDoc);
         } catch (IOException | ElasticsearchException e) {
             throw new RuntimeException(e);
         }
@@ -72,6 +65,9 @@ public class EsServiceImpl implements EsService {
         outbox.setNextRetryTime(LocalDateTime.now());
         syncOutboxMapper.insert(outbox);
         // 确认事务提交后执行缓存操作
-
+        TxUtils.afterCommit(
+                () -> valkeyTemplate.delete("product:detail:" + product.getId()),
+                (e -> log.error("delete valkey cache failed productId={}", product.getId()))
+        );
     }
 }
