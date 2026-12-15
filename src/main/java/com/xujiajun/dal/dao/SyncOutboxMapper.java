@@ -8,9 +8,9 @@ import java.util.List;
 @Mapper
 public interface SyncOutboxMapper {
 
-    void insert(SyncOutbox outbox);
+    int insert(SyncOutbox outbox);
 
-    List<SyncOutbox> SchedulingList(int number);
+    List<SyncOutbox> schedulingList(int number);
 
-    void updateById(SyncOutbox newOutbox);
+    int updateById(SyncOutbox newOutbox);
 }

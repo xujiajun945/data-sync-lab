@@ -3,8 +3,9 @@ package com.xujiajun.mq;
 import co.elastic.clients.elasticsearch._types.ElasticsearchException;
 import com.xujiajun.dal.dao.ProductMapper;
 import com.xujiajun.manager.EsManager;
-import com.xujiajun.model.ProductEsDoc;
+import com.xujiajun.model.Product;
 import com.xujiajun.model.SyncOutbox;
+import com.xujiajun.model.constant.MQTopicEnum;
 import com.xujiajun.util.JsonUtils;
 import io.valkey.springframework.data.valkey.core.ValkeyTemplate;
 import jakarta.annotation.PostConstruct;
@@ -15,14 +16,13 @@ import org.apache.rocketmq.client.apis.ClientException;
 import org.apache.rocketmq.client.apis.ClientServiceProvider;
 import org.apache.rocketmq.client.apis.consumer.ConsumeResult;
 import org.apache.rocketmq.client.apis.consumer.FilterExpression;
-import org.apache.rocketmq.client.apis.consumer.MessageListener;
 import org.apache.rocketmq.client.apis.consumer.PushConsumer;
-import org.apache.rocketmq.client.apis.message.MessageView;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 @Slf4j
@@ -51,36 +51,41 @@ public class ProductConsumer {
         try {
             pushConsumer = serviceProvider.newPushConsumerBuilder()
                     .setClientConfiguration(configuration)
-                    .setConsumerGroup("product_es_sync_group")
-                    .setSubscriptionExpressions(Map.of("product_es_sync_topic", FilterExpression.SUB_ALL))
-                    .setMessageListener(new MessageListener() {
-                        @Override
-                        public ConsumeResult consume(MessageView messageView) {
-                            ByteBuffer body = messageView.getBody();
-                            byte[] bytes = new byte[body.remaining()];
-                            body.get(bytes);
-                            String json = new String(bytes);
-                            SyncOutbox syncOutbox = JsonUtils.parseObject(json, SyncOutbox.class);
-                            Long productId = syncOutbox.getAggregateId();
-                            // 回查mysql
-                            ProductEsDoc product = productMapper.getById(productId);
-                            try {
-                                if (product == null) {
-                                    esManager.deleteProduct(productId);
-                                } else {
-                                    esManager.updateProduct(product);
-                                }
-                            } catch (IOException e) {
-                                return ConsumeResult.FAILURE;
-                            } catch (ElasticsearchException e) {
-                                if (e.status() != 409) {
-                                    return ConsumeResult.FAILURE;
-                                }
+                    .setConsumerGroup(MQTopicEnum.PRODUCT_ES_SYNC.getGroup())
+                    .setSubscriptionExpressions(Map.of(MQTopicEnum.PRODUCT_ES_SYNC.getTopic(), FilterExpression.SUB_ALL))
+                    .setMessageListener(messageView -> {
+                        ByteBuffer body = messageView.getBody();
+                        byte[] bytes = new byte[body.remaining()];
+                        body.get(bytes);
+                        String json = new String(bytes, StandardCharsets.UTF_8);
+                        SyncOutbox syncOutbox = JsonUtils.parseObject(json, SyncOutbox.class);
+                        Long productId = syncOutbox.getAggregateId();
+                        // 回查mysql
+                        Product product = productMapper.getById(productId);
+                        try {
+                            if (product == null) {
+                                esManager.deleteProduct(productId);
+                            } else {
+                                esManager.updateProduct(product);
                             }
-                            // 复删valkey
-                            valkeyTemplate.delete("product:detail:" + productId);
-                            return ConsumeResult.SUCCESS;
+                        } catch (IOException e) {
+                            log.error("es update failure, productId={}", productId, e);
+                            return ConsumeResult.FAILURE;
+                        } catch (ElasticsearchException e) {
+                            if (e.status() != 409) {
+                                log.error("es update failure, productId={}", productId, e);
+                                return ConsumeResult.FAILURE;
+                            }
+                            log.warn("es update failure because of conflict(409), productId={}", productId);
                         }
+                        try {
+                            // 复删valkey
+                            Boolean deleted = valkeyTemplate.delete("product:detail:" + productId);
+                            log.info("re deleted valkey status={} key={}", deleted, productId);
+                        } catch (Exception e) {
+                            log.warn("delete valkey cache failed productId={}", productId, e);
+                        }
+                        return ConsumeResult.SUCCESS;
                     })
                     .build();
         } catch (ClientException e) {

@@ -1,4 +1,4 @@
-package com.xujiajun.model;
+package com.xujiajun.model.doc;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 
 @Setter
 @Getter
-public class ProductEsDoc {
+public class ProductDoc {
 
     private Long id;
 
@@ -28,5 +28,5 @@ public class ProductEsDoc {
 
     private LocalDateTime createTime;
 
-    private LocalDateTime update_time;
+    private LocalDateTime updateTime;
 }

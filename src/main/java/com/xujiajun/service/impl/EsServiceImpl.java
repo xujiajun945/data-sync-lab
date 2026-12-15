@@ -4,8 +4,10 @@ import co.elastic.clients.elasticsearch._types.ElasticsearchException;
 import com.xujiajun.dal.dao.ProductMapper;
 import com.xujiajun.dal.dao.SyncOutboxMapper;
 import com.xujiajun.manager.EsManager;
-import com.xujiajun.model.ProductEsDoc;
+import com.xujiajun.model.Product;
 import com.xujiajun.model.SyncOutbox;
+import com.xujiajun.model.constant.SyncOutboxOpTypeEnum;
+import com.xujiajun.model.constant.SyncOutboxStatusEnum;
 import com.xujiajun.service.EsService;
 import com.xujiajun.util.TxUtils;
 import io.valkey.springframework.data.valkey.core.ValkeyTemplate;
@@ -38,13 +40,13 @@ public class EsServiceImpl implements EsService {
 
     @Override
     public void mockAndTestUpsertWithExternalVersion(Long id, Long version, BigDecimal price) {
-        ProductEsDoc esDoc = new ProductEsDoc();
-        esDoc.setId(id);
-        esDoc.setVersion(version);
-        esDoc.setPrice(price);
+        Product product = new Product();
+        product.setId(id);
+        product.setVersion(version);
+        product.setPrice(price);
 
         try {
-            esManager.updateProduct(esDoc);
+            esManager.updateProduct(product);
         } catch (IOException | ElasticsearchException e) {
             throw new RuntimeException(e);
         }
@@ -54,20 +56,23 @@ public class EsServiceImpl implements EsService {
             propagation = Propagation.REQUIRED, isolation = Isolation.REPEATABLE_READ)
     @Override
     public void updatePrice(Long productId, BigDecimal newPrice) {
-        productMapper.updatePriceByVersion(productId, newPrice);
-        ProductEsDoc product = productMapper.getById(productId);
+        int effectiveRows = productMapper.updatePriceByVersion(productId, newPrice);
+        if (effectiveRows == 0) {
+            throw new IllegalArgumentException("update price failed, productId=" + productId);
+        }
+        Product product = productMapper.getById(productId);
         // 写入本地消息表
         SyncOutbox outbox = new SyncOutbox();
         outbox.setAggregateId(product.getId());
-        outbox.setOpType("UPSERT");
+        outbox.setOpType(SyncOutboxOpTypeEnum.UPSERT.getOpType());
         outbox.setBizVersion(product.getVersion());
-        outbox.setStatus("NEW");
+        outbox.setStatus(SyncOutboxStatusEnum.NEW.getStatus());
         outbox.setNextRetryTime(LocalDateTime.now());
         syncOutboxMapper.insert(outbox);
         // 确认事务提交后执行缓存操作
         TxUtils.afterCommit(
                 () -> valkeyTemplate.delete("product:detail:" + product.getId()),
-                (e -> log.error("delete valkey cache failed productId={}", product.getId()))
+                (e -> log.error("delete valkey cache failed productId={}", product.getId(), e))
         );
     }
 }

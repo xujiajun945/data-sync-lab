@@ -19,7 +19,7 @@
         id, aggregate_id, op_type, biz_version, `status`, retry_count, next_retry_time, last_error, create_time, update_time
     </sql>
 
-    <select id="SchedulingList" resultMap="BaseResultMap">
+    <select id="schedulingList" resultMap="BaseResultMap">
         SELECT
             <include refid="BaseColumnList"/>
         FROM
