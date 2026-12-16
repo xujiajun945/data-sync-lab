@@ -7,6 +7,8 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Mapper
 public interface ProductMapper {
@@ -16,4 +18,10 @@ public interface ProductMapper {
 
     @Select("SELECT * FROM data_sync_lab.t_product WHERE id = #{productId}")
     Product getById(@Param("productId") Long productId);
+
+    List<Product> selectBatch(@Param("start") long start, @Param("batchSize") int batchSize);
+
+    List<Product> selectByUpdateTime(@Param("startTime") LocalDateTime startTime,
+                                     @Param("start") long start,
+                                     @Param("batchSize") int batchSize);
 }

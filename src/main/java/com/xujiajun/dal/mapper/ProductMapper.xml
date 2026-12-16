@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.xujiajun.dal.dao.ProductMapper">
+
+    <resultMap id="BaseResultMap" type="com.xujiajun.model.Product">
+        <id property="id" column="id" />
+        <result property="title" column="title" />
+        <result property="brand" column="brand" />
+        <result property="category" column="category" />
+        <result property="price" column="price" />
+        <result property="sales" column="sales" />
+        <result property="status" column="status" />
+        <result property="version" column="version" />
+        <result property="createTime" column="create_time" />
+        <result property="updateTime" column="update_time" />
+    </resultMap>
+
+    <sql id="BaseColumnList">
+        id, title, brand, category, price, sales, `status`, version, create_time, update_time
+    </sql>
+
+    <select id="selectBatch" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumnList" />
+        FROM
+            data_sync_lab.t_product
+        <if test="start == 0">
+            ORDER BY id ASC
+            LIMIT
+                #{start}, #{batchSize}
+        </if>
+        <if test="start != 0">
+            <where>
+                id &gt; #{start}
+            </where>
+            ORDER BY id ASC
+            LIMIT #{batchSize}
+        </if>
+    </select>
+
+    <select id="selectByUpdateTime" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumnList" />
+        FROM
+            data_sync_lab.t_product
+        WHERE
+            update_time &gt;= #{startTime}
+        <if test="start != 0">
+            AND id &gt; #{start}
+        </if>
+        ORDER BY
+            update_time ASC
+        LIMIT
+            #{batchSize}
+    </select>
+</mapper>

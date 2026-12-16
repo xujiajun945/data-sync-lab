@@ -4,7 +4,7 @@
     <!-- 引入 Spring Boot 默认配置，注册 %clr（彩色）和 %wEx（异常格式化）转换器 -->
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
 
-    <!-- 从 application.yml 读取应用名，用于日志文件命名 -->
+    <!-- 从 application-test.yml 读取应用名，用于日志文件命名 -->
     <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="data-sync-lab"/>
     <property name="LOG_PATH" value="./logs"/>
 

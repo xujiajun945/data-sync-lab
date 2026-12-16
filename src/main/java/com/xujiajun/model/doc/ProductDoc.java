@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 @Getter
 public class ProductDoc {
 
-    private Long id;
+    private String id;
 
     private String title;
 
