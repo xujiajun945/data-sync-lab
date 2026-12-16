@@ -86,8 +86,8 @@ public class ProductServiceImpl implements ProductService {
                 for (Product product : products) {
                     Long id = product.getId();
                     Long esVersion = esVersionMap.get(id);
-                    if (esVersion != null && !esVersion.equals(product.getVersion())) {
-                        // ES 中存在且版本号不一致，需要更新
+                    if (esVersion == null || !esVersion.equals(product.getVersion())) {
+                        // ES 中不存在或版本号不一致，需要更新
                         needsToUpdateList.add(id);
                     }
                 }
