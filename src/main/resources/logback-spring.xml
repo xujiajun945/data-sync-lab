@@ -19,11 +19,7 @@
 
     <!-- MySQL SQL 专属格式：醒目的黄色 + [MySQL] 前缀 -->
     <property name="SQL_CONSOLE_PATTERN"
-              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr([MySQL ]){yellow} %clr([%15.15t]){faint} %clr(%-35.35logger{34}){faint} : %clr(%m){yellow}%n%wEx"/>
-
-    <!-- Valkey 专属格式：品红色/紫色 + [Valkey] 前缀 -->
-    <property name="VALKEY_CONSOLE_PATTERN"
-              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr([Valkey]){magenta} %clr([%15.15t]){faint} %clr(%-35.35logger{34}){faint} : %clr(%m){magenta}%n%wEx"/>
+              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(%5p){yellow} %clr([%15.15t]){faint} %clr(%-40.40logger{39}){faint} : %clr(%m){yellow}%n%wEx"/>
 
     <!-- 文件输出格式（无 ANSI 颜色码，方便线上 grep/elk 采集） -->
     <property name="FILE_PATTERN"
@@ -45,14 +41,6 @@
     <appender name="SQL_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <pattern>${SQL_CONSOLE_PATTERN}</pattern>
-            <charset>UTF-8</charset>
-        </encoder>
-    </appender>
-
-    <!-- Valkey 专用控制台 -->
-    <appender name="VALKEY_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
-        <encoder>
-            <pattern>${VALKEY_CONSOLE_PATTERN}</pattern>
             <charset>UTF-8</charset>
         </encoder>
     </appender>
@@ -86,29 +74,6 @@
     <!-- (2) Spring JdbcTemplate -->
     <logger name="org.springframework.jdbc.core.JdbcTemplate" level="DEBUG" additivity="false">
         <appender-ref ref="SQL_CONSOLE"/>
-        <appender-ref ref="FILE"/>
-    </logger>
-
-    <!-- ======================================================================= -->
-    <!-- 4. Valkey 专属 Logger（兼容 Lettuce / Spring Data Redis / GLIDE / Redisson）-->
-    <!-- ======================================================================= -->
-
-    <!-- (1) Spring Data Redis -->
-    <logger name="io.valkey.springframework.data.valkey" level="DEBUG" additivity="false">
-        <appender-ref ref="VALKEY_CONSOLE"/>
-        <appender-ref ref="FILE"/>
-    </logger>
-
-    <!-- (2) Lettuce 客户端（Spring Boot 默认）：设为 DEBUG 会输出发往 Valkey 的底层命令 -->
-    <!-- 注：如果觉得 Lettuce 底层日志太刷屏，可把这里改回 INFO，并在下面配置你自己的 Valkey 工具类包名 -->
-    <logger name="io.lettuce.core.protocol.CommandHandler" level="DEBUG" additivity="false">
-        <appender-ref ref="VALKEY_CONSOLE"/>
-        <appender-ref ref="FILE"/>
-    </logger>
-
-    <!-- (3) 官方 Valkey GLIDE Java 客户端（如果使用） -->
-    <logger name="glide" level="DEBUG" additivity="false">
-        <appender-ref ref="VALKEY_CONSOLE"/>
         <appender-ref ref="FILE"/>
     </logger>
 

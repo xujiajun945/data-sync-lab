@@ -49,7 +49,7 @@ public class ValkeyDistributedLock {
     @Autowired
     private StringValkeyTemplate valkeyTemplate;
 
-    public <T> LockResult<T> tryLockWithDog(String lockKey, int leaseSecond, Supplier<T> supplier) {
+    public <T> LockResult<T> lockWithDog(String lockKey, int leaseSecond, Supplier<T> supplier) {
         if (leaseSecond <= 0) {
             throw new IllegalArgumentException("leaseSecond must be > 0");
         }
@@ -76,8 +76,8 @@ public class ValkeyDistributedLock {
         }
     }
 
-    public boolean tryLockWithDog(String lockKey, int leaseSecond, Runnable task) {
-        return tryLockWithDog(lockKey, leaseSecond, () -> {task.run(); return null;}).isLocked();
+    public boolean lockWithDog(String lockKey, int leaseSecond, Runnable task) {
+        return lockWithDog(lockKey, leaseSecond, () -> {task.run(); return null;}).isLocked();
     }
 
     private Long tryLock(String lockKey, String field, int leaseSecond) {
@@ -111,7 +111,8 @@ public class ValkeyDistributedLock {
     }
 
     @PreDestroy
-    public void closeWatchDogPool() {
+    private void closeWatchDogPool() {
+        log.info("watchdog threadpool shutdown......");
         WatchDog.closePool();
     }
 }

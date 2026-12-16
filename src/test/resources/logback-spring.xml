@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration scan="true" scanPeriod="60 seconds">
+
+    <!-- 引入 Spring Boot 默认配置，注册 %clr（彩色）和 %wEx（异常格式化）转换器 -->
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <!-- 从 application.yml 读取应用名，用于日志文件命名 -->
+    <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="data-sync-lab"/>
+    <property name="LOG_PATH" value="./logs"/>
+
+    <!-- ======================================================================= -->
+    <!-- 1. 日志格式定义                                                          -->
+    <!-- Spring Boot %clr 支持颜色：blue, cyan, faint, green, magenta, red, yellow -->
+    <!-- ======================================================================= -->
+
+    <!-- 常规控制台彩色格式 -->
+    <property name="CONSOLE_PATTERN"
+              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(%5p) %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr(:){faint} %m%n%wEx"/>
+
+    <!-- MySQL SQL 专属格式：醒目的黄色 + [MySQL] 前缀 -->
+    <property name="SQL_CONSOLE_PATTERN"
+              value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(%5p){yellow} %clr([%15.15t]){faint} %clr(%-40.40logger{39}){faint} : %clr(%m){yellow}%n%wEx"/>
+
+    <!-- 文件输出格式（无 ANSI 颜色码，方便线上 grep/elk 采集） -->
+    <property name="FILE_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%t] %-40.40logger{39} : %m%n%wEx"/>
+
+    <!-- ======================================================================= -->
+    <!-- 2. Appender 输出目的地                                                   -->
+    <!-- ======================================================================= -->
+
+    <!-- 常规控制台 -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${CONSOLE_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- MySQL SQL 专用控制台 -->
+    <appender name="SQL_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${SQL_CONSOLE_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- 滚动日志文件（按天 + 按大小切分） -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/${APP_NAME}.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/${APP_NAME}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>100MB</maxFileSize>
+            <maxHistory>30</maxHistory>
+            <totalSizeCap>5GB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${FILE_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- ======================================================================= -->
+    <!-- 3. MySQL SQL 专属 Logger（additivity="false" 防止控制台重复打印）          -->
+    <!-- 按你实际使用的持久层框架保留对应项即可                                     -->
+    <!-- ======================================================================= -->
+
+    <!-- (1) MyBatis / MyBatis-Plus：务必改成你项目真实的 Mapper 包名！ -->
+    <logger name="com.xujiajun.dal.dao" level="DEBUG" additivity="false">
+        <appender-ref ref="SQL_CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </logger>
+
+    <!-- (2) Spring JdbcTemplate -->
+    <logger name="org.springframework.jdbc.core.JdbcTemplate" level="DEBUG" additivity="false">
+        <appender-ref ref="SQL_CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </logger>
+
+    <!-- ======================================================================= -->
+    <!-- 5. 根日志级别                                                            -->
+    <!-- ======================================================================= -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+
+</configuration>
