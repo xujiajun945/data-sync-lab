@@ -30,20 +30,20 @@ public class ValkeyDistributedLock {
 
     private static final ValkeyScript<Long> UNLOCK_SCRIPT = new DefaultValkeyScript<>("""
             -- 不是我的锁，直接返回 0
-                if (redis.call('hexists', KEYS[1], ARGV[1]) == 0) then
-                    return 0
-                end
-                -- 重入次数 -1
-                local counter = redis.call('hincrby', KEYS[1], ARGV[1], -1)
-                if (counter > 0) then
-                    -- 外层还没退出，不能删锁，顺手刷新租期，返回 1
-                    redis.call('pexpire', KEYS[1], ARGV[2])
-                    return 1
-                else
-                    -- 彻底归零，删除整把锁，返回 2
-                    redis.call('del', KEYS[1])
-                    return 2
-                end
+            if (redis.call('hexists', KEYS[1], ARGV[1]) == 0) then
+                return 0
+            end
+            -- 重入次数 -1
+            local counter = redis.call('hincrby', KEYS[1], ARGV[1], -1)
+            if (counter > 0) then
+                -- 外层还没退出，不能删锁，顺手刷新租期，返回 1
+                redis.call('pexpire', KEYS[1], ARGV[2])
+                return 1
+            else
+                -- 彻底归零，删除整把锁，返回 2
+                redis.call('del', KEYS[1])
+                return 2
+            end
             """, Long.class);
 
     @Autowired
