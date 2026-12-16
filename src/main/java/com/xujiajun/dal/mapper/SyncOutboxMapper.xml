@@ -99,7 +99,7 @@
     <update id="updateById" parameterType="com.xujiajun.model.SyncOutbox">
         UPDATE
             data_sync_lab.t_sync_outbox
-        SET
+        <set>
             <trim suffixOverrides=",">
                 <if test="aggregateId != null">
                     aggregate_id = #{aggregateId},
@@ -129,6 +129,7 @@
                     update_time = #{updateTime},
                 </if>
             </trim>
+        </set>
         WHERE
             id = #{id}
     </update>
