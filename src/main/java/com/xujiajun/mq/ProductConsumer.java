@@ -96,6 +96,7 @@ public class ProductConsumer {
     @PreDestroy
     public void destroy() throws IOException {
         if (pushConsumer != null) {
+            log.info("closing push consumer");
             pushConsumer.close();
         }
     }
