@@ -1,5 +1,6 @@
 package com.xujiajun.util;
 
+import com.xujiajun.config.handler.*;
 import com.xujiajun.model.constant.GlobalConstant;
 import lombok.Getter;
 import lombok.Setter;
@@ -7,10 +8,14 @@ import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
 
 import java.io.Serializable;
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 
 @Slf4j
@@ -20,11 +25,19 @@ public final class JsonUtils {
     private static final JsonMapper PARSER;
 
     static {
+        SimpleModule module = new SimpleModule();
+        module.addSerializer(LocalDate.class, new LocalDateSerializer());
+        module.addDeserializer(LocalDate.class, new LocalDateDeserializer());
+        module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer());
+        module.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer());
+        module.addSerializer(BigDecimal.class, new BigDecimalSerializer());
+        module.addDeserializer(BigDecimal.class, new BigDecimalDeserializer());
         PARSER = JsonMapper.builder()
                 .defaultDateFormat(new SimpleDateFormat(GlobalConstant.DEFAULT_TIME_PATTERN))
                 .defaultTimeZone(TimeZone.getDefault())
                 // 反序列化时, 当出现未知属性, 不失败
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .addModule(module)
                 .build();
     }
 

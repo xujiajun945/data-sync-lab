@@ -77,6 +77,10 @@
         <appender-ref ref="FILE"/>
     </logger>
 
+<!--    <logger name="com.xujiajun.task.OutboxRelayJob" level="INFO" additivity="true"/>-->
+    <!-- Rest5Client 官方请求日志（9.x） -->
+    <logger name="co.elastic.clients.transport.rest5_client.low_level.Request" level="TRACE"/>
+
     <!-- ======================================================================= -->
     <!-- 5. 根日志级别                                                            -->
     <!-- ======================================================================= -->

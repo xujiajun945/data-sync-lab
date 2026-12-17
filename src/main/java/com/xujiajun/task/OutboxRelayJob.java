@@ -35,7 +35,7 @@ public class OutboxRelayJob {
     @Autowired
     private SyncOutboxMapper outboxMapper;
 
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelay = 60000)
     public void run() {
         String lockKey = "lock:outbox:relay";
         valkeyDistributedLock.lockWithDog(lockKey, 10, () -> {

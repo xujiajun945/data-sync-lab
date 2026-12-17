@@ -24,4 +24,6 @@ public interface ProductMapper {
     List<Product> selectByUpdateTime(@Param("startTime") LocalDateTime startTime,
                                      @Param("start") long start,
                                      @Param("batchSize") int batchSize);
+
+    List<Product> listByIds(List<Long> ids);
 }

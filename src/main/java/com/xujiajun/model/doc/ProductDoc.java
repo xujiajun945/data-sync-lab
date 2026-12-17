@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 @Getter
 public class ProductDoc {
 
-    private String id;
+    private Long id;
 
     private String title;
 
@@ -29,4 +29,17 @@ public class ProductDoc {
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;
+
+    public static final class Field {
+        public static final String ID = "id";
+        public static final String TITLE = "title";
+        public static final String BRAND = "brand";
+        public static final String CATEGORY = "category";
+        public static final String PRICE = "price";
+        public static final String SALES = "sales";
+        public static final String STATUS = "status";
+        public static final String VERSION = "version";
+        public static final String CREATE_TIME = "create_time";
+        public static final String UPDATE_TIME = "update_time";
+    }
 }

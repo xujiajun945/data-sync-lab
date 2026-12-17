@@ -53,4 +53,16 @@
         LIMIT
             #{batchSize}
     </select>
+
+    <select id="listByIds" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumnList" />
+        FROM
+            data_sync_lab.t_product
+        WHERE
+            id IN
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
 </mapper>

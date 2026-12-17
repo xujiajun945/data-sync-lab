@@ -61,4 +61,9 @@ public class SyncDataController {
         return new ResponseData(productDTOList);
     }
 
+    @GetMapping(value = "/product/detail")
+    public ResponseData detail(@RequestParam("id") Long id) {
+        return new ResponseData(productService.detail(id));
+    }
+
 }

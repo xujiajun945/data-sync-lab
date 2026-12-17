@@ -2,10 +2,13 @@ package com.xujiajun.service.impl;
 
 import com.xujiajun.dal.dao.ProductMapper;
 import com.xujiajun.manager.EsManager;
+import com.xujiajun.manager.ProductManager;
+import com.xujiajun.manager.ProductRealTimeManager;
 import com.xujiajun.model.Product;
 import com.xujiajun.model.doc.ProductDoc;
 import com.xujiajun.model.dto.ProductDTO;
 import com.xujiajun.model.dto.ProductQuery;
+import com.xujiajun.model.dto.ProductRealTimeDTO;
 import com.xujiajun.model.util.EsBatchResult;
 import com.xujiajun.service.ProductService;
 import lombok.extern.slf4j.Slf4j;
@@ -15,8 +18,10 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -24,6 +29,12 @@ public class ProductServiceImpl implements ProductService {
 
     @Autowired
     private ProductMapper productMapper;
+
+    @Autowired
+    private ProductManager productManager;
+
+    @Autowired
+    private ProductRealTimeManager realTimeManager;
 
     @Autowired
     private EsManager esManager;
@@ -79,7 +90,7 @@ public class ProductServiceImpl implements ProductService {
             if (products.size() < batchSize) {
                 flag = false;
             }
-            List<String> ids = products.stream().map(p -> String.valueOf(p.getId())).toList();
+            List<Long> ids = products.stream().map(Product::getId).toList();
             List<Long> needsToUpdateList = new ArrayList<>();
             try {
                 Map<Long, Long> esVersionMap = esManager.queryByIds(ids);
@@ -114,6 +125,73 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<ProductDTO> searchByQuery(ProductQuery productQuery) {
-        return List.of();
+        List<ProductDoc> productDocs = null;
+        try {
+            // 查询es
+            productDocs = esManager.queryByParam(productQuery);
+        } catch (IOException e) {
+            log.error("Error occurred while querying ES for products", e);
+        }
+        if (productDocs == null || productDocs.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = new ArrayList<>();
+        Map<Long, ProductDoc> idDocMap = new HashMap<>();
+        for (ProductDoc productDoc : productDocs) {
+            Long id = productDoc.getId();
+            ids.add(id);
+            idDocMap.put(id, productDoc);
+        }
+        // 从valkey拿实时数据
+        Map<Long, ProductRealTimeDTO> productRealTimeDTOMap = realTimeManager.mGetRealTime(ids)
+                .stream()
+                .collect(Collectors.toMap(ProductRealTimeDTO::getId, dto -> dto));
+        // 拼数据
+        List<ProductDTO> productDTOList = new ArrayList<>(productDocs.size());
+        for (Map.Entry<Long, ProductDoc> entry : idDocMap.entrySet()) {
+            Long id = entry.getKey();
+            ProductDoc productDoc = entry.getValue();
+            ProductRealTimeDTO productRealTimeDTO = productRealTimeDTOMap.get(id);
+            ProductDTO dto = convertToProductDTO(productDoc);
+            if (productRealTimeDTO != null) {
+                dto.setStock(productRealTimeDTO.getStock());
+                dto.setFlashPrice(productRealTimeDTO.getFlashPrice());
+            }
+            productDTOList.add(dto);
+        }
+        return productDTOList;
+    }
+
+    @Override
+    public ProductDTO detail(Long id) {
+        Product product = productManager.getProductById(id);
+        if (product == null) {
+            return null;
+        }
+        return convertToProductDTO(product);
+    }
+
+    private ProductDTO convertToProductDTO(ProductDoc productDoc) {
+        ProductDTO productDTO = new ProductDTO();
+        productDTO.setId(productDoc.getId());
+        productDTO.setTitle(productDoc.getTitle());
+        productDTO.setBrand(productDoc.getBrand());
+        productDTO.setCategory(productDoc.getCategory());
+        productDTO.setPrice(productDoc.getPrice());
+        productDTO.setSales(productDoc.getSales());
+        productDTO.setStatus(productDoc.getStatus());
+        return productDTO;
+    }
+
+    private ProductDTO convertToProductDTO(Product product) {
+        ProductDTO productDTO = new ProductDTO();
+        productDTO.setId(product.getId());
+        productDTO.setTitle(product.getTitle());
+        productDTO.setBrand(product.getBrand());
+        productDTO.setCategory(product.getCategory());
+        productDTO.setPrice(product.getPrice());
+        productDTO.setSales(product.getSales());
+        productDTO.setStatus(product.getStatus());
+        return productDTO;
     }
 }

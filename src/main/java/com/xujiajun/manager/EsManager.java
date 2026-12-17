@@ -8,19 +8,25 @@ import co.elastic.clients.elasticsearch.core.bulk.BulkOperation;
 import co.elastic.clients.elasticsearch.core.bulk.BulkResponseItem;
 import co.elastic.clients.elasticsearch.core.get.GetResult;
 import co.elastic.clients.elasticsearch.core.mget.MultiGetResponseItem;
+import co.elastic.clients.elasticsearch.core.search.Hit;
+import co.elastic.clients.json.JsonData;
 import com.xujiajun.model.Product;
 import com.xujiajun.model.constant.EsIndexEnum;
 import com.xujiajun.model.doc.ProductDoc;
+import com.xujiajun.model.dto.ProductQuery;
 import com.xujiajun.model.util.EsBatchResult;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Slf4j
 @Component
@@ -43,7 +49,7 @@ public class EsManager {
         ProductDoc productDoc = transport(product);
         IndexResponse indexResponse = esClient.index(builder -> builder
                 .index(EsIndexEnum.PRODUCT.getIndex())
-                .id(productDoc.getId())
+                .id(String.valueOf(productDoc.getId()))
                 .version(productDoc.getVersion())
                 .versionType(VersionType.External)
                 .document(productDoc)
@@ -66,6 +72,7 @@ public class EsManager {
                 if (item.error() == null) {
                     successCount++;
                 } else if (item.status() == 409) {
+                    log.error("Bulk update has conflict item! id: {}", item.id());
                     conflictCount++;
                 } else {
                     failCount++;
@@ -79,10 +86,11 @@ public class EsManager {
         return new EsBatchResult(productDocs.size(), successCount, failCount, conflictCount);
     }
 
-    public Map<Long, Long> queryByIds(List<String> ids) throws IOException {
+    public Map<Long, Long> queryByIds(List<Long> ids) throws IOException {
+        List<String> esIds = ids.stream().map(String::valueOf).toList();
         MgetResponse<ProductDoc> mgetResponse = esClient.mget(builder -> builder
                         .index(EsIndexEnum.PRODUCT.getIndex())
-                        .ids(ids)
+                        .ids(esIds)
                         // 不拉取文档内容只拿元数据
                         .source(s -> s.fetch(false))
                 , ProductDoc.class);
@@ -101,13 +109,43 @@ public class EsManager {
         return esVersionMap;
     }
 
+    public List<ProductDoc> queryByParam(ProductQuery queryParam) throws IOException {
+        Map<String, JsonData> params = new HashMap<>();
+        String keyword = queryParam.getKeyword();
+        if (StringUtils.hasText(keyword)) {
+            params.put("keyword", JsonData.of(keyword));
+        }
+        String brand = queryParam.getBrand();
+        if (StringUtils.hasText(brand)) {
+            params.put("brand", JsonData.of(brand));
+        }
+        BigDecimal minPrice = queryParam.getMinPrice();
+        BigDecimal maxPrice = queryParam.getMaxPrice();
+        if (minPrice != null && maxPrice != null) {
+            String values = String.format("{\"gte\": %s, \"lte\": %s}", minPrice, maxPrice);
+            params.put("price", JsonData.fromJson(values));
+        }
+        // 从mustache模板中查询
+        SearchTemplateResponse<ProductDoc> productQueryV1 = esClient.searchTemplate(builder -> builder
+                        .index(EsIndexEnum.PRODUCT.getIndex())
+                        .id("product_query_v1")
+                        .params(params),
+                ProductDoc.class
+        );
+        return productQueryV1.hits().hits()
+                .stream()
+                .map(Hit::source)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
     private static BulkRequest.@NonNull Builder createBuilder(List<ProductDoc> productDocs) {
         BulkRequest.Builder builder = new BulkRequest.Builder();
         for (ProductDoc productDoc : productDocs) {
             builder.operations(op -> op
                     .index(update -> update
                             .index(EsIndexEnum.PRODUCT.getIndex())
-                            .id(productDoc.getId())
+                            .id(String.valueOf(productDoc.getId()))
                             .version(productDoc.getVersion())
                             .versionType(VersionType.External)
                             .document(productDoc)
@@ -119,7 +157,7 @@ public class EsManager {
 
     public ProductDoc transport(Product product) {
         ProductDoc doc = new ProductDoc();
-        doc.setId(String.valueOf(product.getId()));
+        doc.setId(product.getId());
         doc.setTitle(product.getTitle());
         doc.setBrand(product.getBrand());
         doc.setCategory(product.getCategory());

@@ -13,4 +13,6 @@ public interface ProductService {
     EsBatchResult reconcile(Long hours);
 
     List<ProductDTO> searchByQuery(ProductQuery productQuery);
+
+    ProductDTO detail(Long id);
 }
