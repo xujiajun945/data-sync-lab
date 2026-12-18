@@ -25,5 +25,5 @@ public interface ProductMapper {
                                      @Param("start") long start,
                                      @Param("batchSize") int batchSize);
 
-    List<Product> listByIds(List<Long> ids);
+    List<Product> listByIds(@Param("ids") List<Long> ids);
 }

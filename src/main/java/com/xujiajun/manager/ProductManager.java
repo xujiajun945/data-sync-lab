@@ -34,8 +34,7 @@ public class ProductManager {
             // 查mysql
             Product product = productMapper.getById(id);
             Duration ttl = product == null ?
-                    CacheEnum.PRODUCT_DETAIL.getShortCacheExpire()
-                    : CacheEnum.PRODUCT_DETAIL.getCacheExpire();
+                    CacheEnum.PRODUCT_DETAIL.getShortCacheExpire() : CacheEnum.PRODUCT_DETAIL.getCacheExpire();
             Object cacheProduct = product == null ? GlobalConstant.CACHE_NULL : product;
             valkeyTemplate.opsForValue().set(CacheEnum.PRODUCT_DETAIL.getKey() + id, cacheProduct, ttl);
             return product;

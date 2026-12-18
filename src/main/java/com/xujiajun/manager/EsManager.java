@@ -36,6 +36,9 @@ public class EsManager {
     private ElasticsearchClient esClient;
 
     public void deleteProduct(Long productId) throws IOException {
+        if (productId == null || productId <= 0) {
+            throw new IllegalArgumentException("productId is null or invalid");
+        }
         DeleteResponse response = esClient.delete(builder -> builder
                 .index(EsIndexEnum.PRODUCT.getIndex())
                 .id(String.valueOf(productId))
@@ -46,6 +49,9 @@ public class EsManager {
     }
 
     public EsBatchResult batchDelete(List<Long> productIds) throws IOException {
+        if (productIds == null || productIds.isEmpty()) {
+            throw new IllegalArgumentException("productIds is null or empty");
+        }
         BulkRequest.Builder builder = new BulkRequest.Builder();
         for (Long id : productIds) {
             builder.operations(op -> op
@@ -78,6 +84,9 @@ public class EsManager {
     }
 
     public void updateProduct(Product product) throws IOException {
+        if (product == null) {
+            throw new IllegalArgumentException("product is null");
+        }
         ProductDoc productDoc = transport(product);
         IndexResponse indexResponse = esClient.index(builder -> builder
                 .index(EsIndexEnum.PRODUCT.getIndex())
@@ -92,6 +101,9 @@ public class EsManager {
     }
 
     public EsBatchResult batchUpdate(List<ProductDoc> productDocs) throws IOException {
+        if (productDocs == null || productDocs.isEmpty()) {
+            throw new IllegalArgumentException("productDocs is null or empty");
+        }
         BulkRequest.Builder builder = createBuilder(productDocs);
         BulkResponse bulkResponse = esClient.bulk(builder.build());
         // 检查更新结果
@@ -119,6 +131,9 @@ public class EsManager {
     }
 
     public Map<Long, Long> queryByIds(List<Long> ids) throws IOException {
+        if (ids == null || ids.isEmpty()) {
+            throw new IllegalArgumentException("ids is null or empty");
+        }
         List<String> esIds = ids.stream().map(String::valueOf).toList();
         MgetResponse<ProductDoc> mgetResponse = esClient.mget(builder -> builder
                         .index(EsIndexEnum.PRODUCT.getIndex())
@@ -142,6 +157,9 @@ public class EsManager {
     }
 
     public List<ProductDoc> queryByParam(ProductQuery queryParam) throws IOException {
+        if (queryParam == null) {
+            throw new IllegalArgumentException("queryParam is null");
+        }
         Map<String, JsonData> params = new HashMap<>();
         String keyword = queryParam.getKeyword();
         if (StringUtils.hasText(keyword)) {

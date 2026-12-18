@@ -27,6 +27,7 @@
         WHERE
             `status` IN ('NEW', 'FAILED')
             AND next_retry_time &lt;= NOW()
+        AND create_time &lt;= NOW() - INTERVAL 5 SECOND
         ORDER BY
             id ASC
         LIMIT #{number}

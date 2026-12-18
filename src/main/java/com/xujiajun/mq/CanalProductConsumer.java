@@ -8,8 +8,9 @@ import com.xujiajun.model.constant.MQTopicEnum;
 import com.xujiajun.model.doc.ProductDoc;
 import com.xujiajun.model.util.CanalData;
 import com.xujiajun.model.util.EsBatchResult;
-import com.xujiajun.util.ThreadPoolUtils;
+import com.xujiajun.model.util.IdRow;
 import com.xujiajun.util.JsonUtils;
+import com.xujiajun.util.ThreadPoolUtils;
 import io.valkey.springframework.data.valkey.core.ValkeyTemplate;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -74,13 +75,14 @@ public class CanalProductConsumer {
                         byte[] bytes = new byte[body.remaining()];
                         body.get(bytes);
                         String json = new String(bytes, StandardCharsets.UTF_8);
-                        CanalData<Product> canalData = JsonUtils.parse(json, CanalData.class, Product.class);
+                        CanalData<IdRow> canalData = JsonUtils.parse(json, CanalData.class, IdRow.class);
                         if (canalData.getIsDdl() || canalData.getData() == null || canalData.getData().isEmpty()) {
                             return ConsumeResult.SUCCESS;
                         }
                         List<Long> productIds = canalData.getData()
                                 .stream()
-                                .map(Product::getId)
+                                .map(IdRow::getId)
+                                .distinct()
                                 .collect(Collectors.toCollection(ArrayList::new));
                         // 回查mysql
                         List<Product> productList = productMapper.listByIds(productIds);
@@ -91,36 +93,42 @@ public class CanalProductConsumer {
                             productDocs.add(productDoc);
                             idsInDB.add(product.getId());
                         }
-                        // 批量更新es
-                        try {
-                            EsBatchResult batchUpdate = esManager.batchUpdate(productDocs);
-                            log.info("canal product update es result: {}", batchUpdate);
-                        } catch (IOException e) {
-                            log.error("canal product update es error", e);
+                        if (!productDocs.isEmpty()) {
+                            // 批量更新es
+                            try {
+                                EsBatchResult batchUpdate = esManager.batchUpdate(productDocs);
+                                log.info("canal product update es result: {}", batchUpdate);
+                            } catch (IOException e) {
+                                log.error("canal product update es error", e);
+                                return ConsumeResult.FAILURE;
+                            }
                         }
                         // 不存在的ids集合
                         List<Long> missingIds = new ArrayList<>(productIds);
                         missingIds.removeAll(idsInDB);
-                        List<String> deleteCacheKeys = missingIds
+                        if (!missingIds.isEmpty()) {
+                            try {
+                                EsBatchResult batchDelete = esManager.batchDelete(missingIds);
+                                log.info("canal product delete es result: {}", batchDelete);
+                            } catch (IOException e) {
+                                log.error("canal product delete es error", e);
+                                return ConsumeResult.FAILURE;
+                            }
+                        }
+                        // 删valkey
+                        List<String> deleteCacheKeys = productIds
                                 .stream()
                                 .map(id -> CacheEnum.PRODUCT_DETAIL.getKey() + id)
                                 .toList();
-                        try {
-                            EsBatchResult batchDelete = esManager.batchDelete(missingIds);
-                            log.info("canal product delete es result: {}", batchDelete);
-                            // 删valkey
-                            ThreadPoolUtils.execute(
-                                    () -> valkeyTemplate.delete(deleteCacheKeys),
-                                    e -> log.error("canal product delete es success then delete valkey error", e)
-                            );
-                        } catch (IOException e) {
-                            log.error("canal product delete es error", e);
-                        }
+                        ThreadPoolUtils.execute(
+                                () -> valkeyTemplate.delete(deleteCacheKeys),
+                                e -> log.error("canal product delete es success then delete valkey error", e)
+                        );
                         return ConsumeResult.SUCCESS;
                     })
                     .build();
         } catch (Exception e) {
-            log.error("error occurs when starting CanalProductConsumer", e);
+            throw new RuntimeException("error occurs when starting CanalProductConsumer", e);
         }
     }
 
