@@ -45,6 +45,38 @@ public class EsManager {
         log.info(s);
     }
 
+    public EsBatchResult batchDelete(List<Long> productIds) throws IOException {
+        BulkRequest.Builder builder = new BulkRequest.Builder();
+        for (Long id : productIds) {
+            builder.operations(op -> op
+                    .delete(del -> del
+                            .index(EsIndexEnum.PRODUCT.getIndex())
+                            .id(String.valueOf(id))
+                    )
+            );
+        }
+        BulkResponse bulkResponse = esClient.bulk(builder.build());
+        int successCount = 0;
+        int failCount = 0;
+        int conflictCount = 0;
+        if (bulkResponse.errors()) {
+            log.error("Bulk delete has failed item!");
+            for (BulkResponseItem item : bulkResponse.items()) {
+                if (item.error() == null) {
+                    successCount++;
+                } else if (item.status() == 409) {
+                    log.error("Bulk delete has conflict item! id: {}", item.id());
+                    conflictCount++;
+                } else {
+                    failCount++;
+                    log.error("Bulk delete has failed item! id: {} status: {}, error: {}",
+                            item.id(), item.status(), item.error().reason());
+                }
+            }
+        }
+        return new EsBatchResult(productIds.size(), successCount, failCount, conflictCount);
+    }
+
     public void updateProduct(Product product) throws IOException {
         ProductDoc productDoc = transport(product);
         IndexResponse indexResponse = esClient.index(builder -> builder

@@ -1,7 +1,7 @@
 package com.xujiajun.config;
 
 import com.xujiajun.config.handler.AppThreadPoolExecutor;
-import com.xujiajun.util.AppThreadPoolUtils;
+import com.xujiajun.util.ThreadPoolUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,14 +21,14 @@ public class ThreadPoolConfiguration implements SchedulingConfigurer {
 
     @Bean(destroyMethod = "shutdown")
     public AppThreadPoolExecutor appThreadPoolExecutor() {
-        return AppThreadPoolUtils.getExecutor();
+        return ThreadPoolUtils.getExecutor();
     }
 
     @Override
     public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
         ScheduledExecutorService executorService = new ScheduledThreadPoolExecutor(
                 20,
-                AppThreadPoolUtils.buildThreadFactory("app-scheduled-thread-pool-"),
+                ThreadPoolUtils.buildThreadFactory("app-scheduled-thread-pool-"),
                 (r, executor) -> log.error("Scheduled thread pool rejected execution")
         );
         taskRegistrar.setScheduler(executorService);

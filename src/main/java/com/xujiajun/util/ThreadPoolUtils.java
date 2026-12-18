@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 @Slf4j
-public class AppThreadPoolUtils {
+public class ThreadPoolUtils {
 
     private static final AppThreadPoolExecutor EXECUTOR;
 

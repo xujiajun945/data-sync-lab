@@ -1,7 +1,6 @@
 package com.xujiajun.task;
 
 import com.xujiajun.dal.dao.SyncOutboxMapper;
-import com.xujiajun.manager.MQProducerManager;
 import com.xujiajun.manager.SyncOutboxManager;
 import com.xujiajun.model.SyncOutbox;
 import com.xujiajun.util.ValkeyDistributedLock;
@@ -24,9 +23,6 @@ public class OutboxRelayJob {
 
     @Autowired
     private SyncOutboxManager outboxManager;
-
-    @Autowired
-    private MQProducerManager mqProducerManager;
 
     @Scheduled(fixedDelay = 60000)
     public void run() {

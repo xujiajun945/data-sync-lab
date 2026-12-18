@@ -38,11 +38,11 @@ public class TxUtils {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    AppThreadPoolUtils.execute(action, fallback);
+                    ThreadPoolUtils.execute(action, fallback);
                 }
             });
         } else {
-            AppThreadPoolUtils.execute(action, fallback);
+            ThreadPoolUtils.execute(action, fallback);
         }
     }
 
