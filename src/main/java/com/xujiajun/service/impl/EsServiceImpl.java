@@ -4,8 +4,10 @@ import co.elastic.clients.elasticsearch._types.ElasticsearchException;
 import com.xujiajun.dal.dao.ProductMapper;
 import com.xujiajun.dal.dao.SyncOutboxMapper;
 import com.xujiajun.manager.EsManager;
+import com.xujiajun.manager.SyncOutboxManager;
 import com.xujiajun.model.Product;
 import com.xujiajun.model.SyncOutbox;
+import com.xujiajun.model.constant.CacheEnum;
 import com.xujiajun.model.constant.SyncOutboxOpTypeEnum;
 import com.xujiajun.model.constant.SyncOutboxStatusEnum;
 import com.xujiajun.service.EsService;
@@ -21,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -37,6 +40,9 @@ public class EsServiceImpl implements EsService {
 
     @Autowired
     private SyncOutboxMapper syncOutboxMapper;
+
+    @Autowired
+    private SyncOutboxManager syncOutboxManager;
 
     @Override
     public void mockAndTestUpsertWithExternalVersion(Long id, Long version, BigDecimal price) {
@@ -70,9 +76,15 @@ public class EsServiceImpl implements EsService {
         outbox.setNextRetryTime(LocalDateTime.now());
         syncOutboxMapper.insert(outbox);
         // 确认事务提交后执行缓存操作
-        TxUtils.afterCommit(
-                () -> valkeyTemplate.delete("product:detail:" + product.getId()),
-                (e -> log.error("delete valkey cache failed productId={}", product.getId(), e))
+        TxUtils.afterCommitAsync(
+                () -> {
+                    // 删缓存
+                    valkeyTemplate.delete(CacheEnum.PRODUCT_DETAIL.getKey() + product.getId());
+                    // 发mq
+                    SyncOutbox outboxFromDb = syncOutboxMapper.getById(outbox.getId());
+                    syncOutboxManager.batchSync(List.of(outboxFromDb));
+                },
+                (e -> log.error("async task failed", e))
         );
     }
 }

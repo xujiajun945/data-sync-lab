@@ -32,6 +32,15 @@
         LIMIT #{number}
     </select>
 
+    <select id="getById" resultMap="BaseResultMap">
+        SELECT
+            <include refid="BaseColumnList"/>
+        FROM
+            data_sync_lab.t_sync_outbox
+        WHERE
+            id = #{id}
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyColumn="id" keyProperty="id" parameterType="com.xujiajun.model.SyncOutbox">
         INSERT INTO
             data_sync_lab.t_sync_outbox

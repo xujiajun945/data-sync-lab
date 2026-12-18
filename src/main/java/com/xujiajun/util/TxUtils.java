@@ -1,12 +1,10 @@
 package com.xujiajun.util;
 
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.function.Consumer;
 
-@Slf4j
 public class TxUtils {
 
     private TxUtils() {
@@ -14,37 +12,38 @@ public class TxUtils {
     }
 
     public static void afterCommit(Runnable action) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    action.run();
-                }
-            });
-        } else {
-            action.run();
-        }
+        afterCommit(action, null);
     }
 
     public static void afterCommit(Runnable action, Consumer<Exception> fallback) {
+        Runnable wrapper = TaskUtils.wrap(action, fallback);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    run(action, fallback);
+                    wrapper.run();
                 }
             });
         } else {
-            run(action, fallback);
+            wrapper.run();
         }
     }
 
-    private static void run(Runnable action, Consumer<Exception> fallback) {
-        try {
-            action.run();
-        } catch (Exception e) {
-            log.error("run task failed !! fallback");
-            fallback.accept(e);
+    public static void afterCommitAsync(Runnable action) {
+        afterCommitAsync(action, null);
+    }
+
+    public static void afterCommitAsync(Runnable action, Consumer<Exception> fallback) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    AppThreadPoolUtils.execute(action, fallback);
+                }
+            });
+        } else {
+            AppThreadPoolUtils.execute(action, fallback);
         }
     }
+
 }

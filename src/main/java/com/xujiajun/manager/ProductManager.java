@@ -3,6 +3,7 @@ package com.xujiajun.manager;
 import com.xujiajun.dal.dao.ProductMapper;
 import com.xujiajun.model.Product;
 import com.xujiajun.model.constant.GlobalConstant;
+import com.xujiajun.model.constant.CacheEnum;
 import com.xujiajun.util.JsonUtils;
 import io.valkey.springframework.data.valkey.core.SessionCallback;
 import io.valkey.springframework.data.valkey.core.ValkeyOperations;
@@ -18,12 +19,6 @@ import java.util.List;
 @Component
 public class ProductManager {
 
-    private static final String CACHE_PREFIX = "product:detail:";
-
-    private static final Duration CACHE_EXPIRE = Duration.ofMinutes(10L);
-
-    private static final Duration SHORT_CACHE_EXPIRE = Duration.ofMinutes(1L);
-
     @Autowired
     private ProductMapper productMapper;
 
@@ -34,13 +29,15 @@ public class ProductManager {
         if (id <= 0) {
             throw new IllegalArgumentException("id must be > 0");
         }
-        Object object = valkeyTemplate.opsForValue().get(CACHE_PREFIX + id);
+        Object object = valkeyTemplate.opsForValue().get(CacheEnum.PRODUCT_DETAIL.getKey() + id);
         if (object == null) {
             // 查mysql
             Product product = productMapper.getById(id);
-            Duration ttl = product == null ? SHORT_CACHE_EXPIRE : CACHE_EXPIRE;
+            Duration ttl = product == null ?
+                    CacheEnum.PRODUCT_DETAIL.getShortCacheExpire()
+                    : CacheEnum.PRODUCT_DETAIL.getCacheExpire();
             Object cacheProduct = product == null ? GlobalConstant.CACHE_NULL : product;
-            valkeyTemplate.opsForValue().set(CACHE_PREFIX + id, cacheProduct, ttl);
+            valkeyTemplate.opsForValue().set(CacheEnum.PRODUCT_DETAIL.getKey() + id, cacheProduct, ttl);
             return product;
         }
         if (GlobalConstant.CACHE_NULL.equals(object)) {
@@ -54,7 +51,7 @@ public class ProductManager {
         List<String> effectiveKeys = ids.stream()
                 .distinct()
                 .filter(id -> id > 0)
-                .map(id -> CACHE_PREFIX + id)
+                .map(id -> CacheEnum.PRODUCT_DETAIL.getKey() + id)
                 .toList();
         // 批量查询valkey
         List<Object> objectsFromValkey = valkeyTemplate.opsForValue().multiGet(effectiveKeys);
@@ -73,7 +70,7 @@ public class ProductManager {
         if (!missKeys.isEmpty()) {
             // 查询mysql
             List<Product> productsFromDb = productMapper.listByIds(missKeys.stream()
-                    .map(key -> Long.valueOf(key.split(CACHE_PREFIX)[1]))
+                    .map(key -> Long.valueOf(key.split(CacheEnum.PRODUCT_DETAIL.getKey())[1]))
                     .toList());
             if (!productsFromDb.isEmpty()) {
                 // 合并结果
@@ -85,7 +82,8 @@ public class ProductManager {
                     public <K, V> Object execute(ValkeyOperations<K, V> operations) throws DataAccessException {
                         ValkeyTemplate<String, Object> ops = (ValkeyTemplate<String, Object>) operations;
                         for (Product product : productsFromDb) {
-                            ops.opsForValue().set(CACHE_PREFIX + product.getId(), product, CACHE_EXPIRE);
+                            ops.opsForValue().set(CacheEnum.PRODUCT_DETAIL.getKey() + product.getId(),
+                                    product, CacheEnum.PRODUCT_DETAIL.getCacheExpire());
                         }
                         return null;
                     }

@@ -13,4 +13,6 @@ public interface SyncOutboxMapper {
     List<SyncOutbox> schedulingList(int number);
 
     int updateById(SyncOutbox newOutbox);
+
+    SyncOutbox getById(Long id);
 }
