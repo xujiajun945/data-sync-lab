@@ -24,10 +24,18 @@ public class ProductRealTimeManager {
             return new ArrayList<>();
         }
         List<String> filteredKeys = ids.stream()
-                .filter(id -> id > 0)
+                .filter(id -> id != null && id > 0)
+                .distinct()
                 .map(id -> CacheEnum.PRODUCT_REALTIME.getKey() + id)
                 .collect(Collectors.toCollection(ArrayList::new));
-        return valkeyTemplate.opsForValue().multiGet(filteredKeys)
+        if (filteredKeys.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<Object> objects = valkeyTemplate.opsForValue().multiGet(filteredKeys);
+        if (objects == null || objects.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return objects
                 .stream()
                 .filter(Objects::nonNull)
                 .map(o -> JsonUtils.convertObject(o, ProductRealTimeDTO.class))

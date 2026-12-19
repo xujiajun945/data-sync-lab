@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Component
 public class ProductManager {
@@ -26,7 +27,7 @@ public class ProductManager {
     private ValkeyTemplate<String, Object> valkeyTemplate;
 
     public Product getProductById(Long id) {
-        if (id <= 0) {
+        if (id == null || id <= 0) {
             throw new IllegalArgumentException("id must be > 0");
         }
         Object object = valkeyTemplate.opsForValue().get(CacheEnum.PRODUCT_DETAIL.getKey() + id);
@@ -34,7 +35,8 @@ public class ProductManager {
             // 查mysql
             Product product = productMapper.getById(id);
             Duration ttl = product == null ?
-                    CacheEnum.PRODUCT_DETAIL.getShortCacheExpire() : CacheEnum.PRODUCT_DETAIL.getCacheExpire();
+                    CacheEnum.PRODUCT_DETAIL.getShortCacheExpire() :
+                    CacheEnum.PRODUCT_DETAIL.getCacheExpire().plusSeconds(ThreadLocalRandom.current().nextLong(60));
             Object cacheProduct = product == null ? GlobalConstant.CACHE_NULL : product;
             valkeyTemplate.opsForValue().set(CacheEnum.PRODUCT_DETAIL.getKey() + id, cacheProduct, ttl);
             return product;
@@ -46,22 +48,28 @@ public class ProductManager {
     }
 
     public List<Product> mGet(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return new ArrayList<>();
+        }
         // 过滤无效id
         List<String> effectiveKeys = ids.stream()
+                .filter(id -> id != null && id > 0)
                 .distinct()
-                .filter(id -> id > 0)
                 .map(id -> CacheEnum.PRODUCT_DETAIL.getKey() + id)
                 .toList();
+        if (effectiveKeys.isEmpty()) {
+            return new ArrayList<>();
+        }
         // 批量查询valkey
         List<Object> objectsFromValkey = valkeyTemplate.opsForValue().multiGet(effectiveKeys);
         // 收集missId
         List<String> missKeys = new ArrayList<>();
         List<Product> productsFromValkey = new ArrayList<>(effectiveKeys.size());
         for (int i = 0; i < effectiveKeys.size(); i++) {
-            Object object = objectsFromValkey.get(i);
+            Object object = (objectsFromValkey != null && i < objectsFromValkey.size()) ? objectsFromValkey.get(i) : null;
             if (object == null) {
                 missKeys.add(effectiveKeys.get(i));
-            } else {
+            } else if (!GlobalConstant.CACHE_NULL.equals(object)) {
                 // 获得valkey非null结果集
                 productsFromValkey.add(JsonUtils.convertObject(object, Product.class));
             }

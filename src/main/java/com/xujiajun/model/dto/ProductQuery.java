@@ -16,4 +16,6 @@ public class ProductQuery {
     private BigDecimal minPrice;
 
     private BigDecimal maxPrice;
+
+    private Integer size;
 }

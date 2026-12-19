@@ -75,6 +75,7 @@ public class CanalProductConsumer {
                         byte[] bytes = new byte[body.remaining()];
                         body.get(bytes);
                         String json = new String(bytes, StandardCharsets.UTF_8);
+                        log.debug("canal send product message: {}", json);
                         CanalData<IdRow> canalData = JsonUtils.parse(json, CanalData.class, IdRow.class);
                         if (canalData.getIsDdl() || canalData.getData() == null || canalData.getData().isEmpty()) {
                             return ConsumeResult.SUCCESS;

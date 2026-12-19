@@ -41,14 +41,18 @@ public class SyncOutboxManager {
     }
 
     private static @NonNull SyncOutbox getNewOutbox(SyncOutbox syncOutbox, Exception e) {
-        Integer retryCount = syncOutbox.getRetryCount();
+        int retryCount = syncOutbox.getRetryCount() == null ? 0 : syncOutbox.getRetryCount();
         SyncOutbox newOutbox = new SyncOutbox();
         newOutbox.setId(syncOutbox.getId());
         int nextRetryCount = retryCount + 1;
         newOutbox.setRetryCount(nextRetryCount);
+        String errMsg = e.getMessage();
+        if (errMsg != null && errMsg.length() > 500) {
+            errMsg = errMsg.substring(0, 500);
+        }
+        newOutbox.setLastError(errMsg);
         if (nextRetryCount >= 5) {
             newOutbox.setStatus(SyncOutboxStatusEnum.DEAD.getStatus());
-            newOutbox.setLastError(e.getMessage());
         } else {
             newOutbox.setStatus(SyncOutboxStatusEnum.FAILED.getStatus());
             // 指数退避

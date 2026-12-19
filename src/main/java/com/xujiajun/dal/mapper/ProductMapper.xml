@@ -24,18 +24,10 @@
             <include refid="BaseColumnList" />
         FROM
             data_sync_lab.t_product
-        <if test="start == 0">
-            ORDER BY id ASC
-            LIMIT
-                #{start}, #{batchSize}
-        </if>
-        <if test="start != 0">
-            <where>
-                id &gt; #{start}
-            </where>
-            ORDER BY id ASC
-            LIMIT #{batchSize}
-        </if>
+        WHERE
+            id &gt; #{start}
+        ORDER BY id ASC
+        LIMIT #{batchSize}
     </select>
 
     <select id="selectByUpdateTime" resultMap="BaseResultMap">
@@ -49,7 +41,7 @@
             AND id &gt; #{start}
         </if>
         ORDER BY
-            update_time ASC
+            id ASC
         LIMIT
             #{batchSize}
     </select>

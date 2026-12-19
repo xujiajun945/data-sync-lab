@@ -4,7 +4,6 @@ import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.Result;
 import co.elastic.clients.elasticsearch._types.VersionType;
 import co.elastic.clients.elasticsearch.core.*;
-import co.elastic.clients.elasticsearch.core.bulk.BulkOperation;
 import co.elastic.clients.elasticsearch.core.bulk.BulkResponseItem;
 import co.elastic.clients.elasticsearch.core.get.GetResult;
 import co.elastic.clients.elasticsearch.core.mget.MultiGetResponseItem;
@@ -12,6 +11,7 @@ import co.elastic.clients.elasticsearch.core.search.Hit;
 import co.elastic.clients.json.JsonData;
 import com.xujiajun.model.Product;
 import com.xujiajun.model.constant.EsIndexEnum;
+import com.xujiajun.model.constant.EsMustacheEnum;
 import com.xujiajun.model.doc.ProductDoc;
 import com.xujiajun.model.dto.ProductQuery;
 import com.xujiajun.model.util.EsBatchResult;
@@ -79,6 +79,8 @@ public class EsManager {
                             item.id(), item.status(), item.error().reason());
                 }
             }
+        } else {
+            successCount = bulkResponse.items().size();
         }
         return new EsBatchResult(productIds.size(), successCount, failCount, conflictCount);
     }
@@ -156,7 +158,7 @@ public class EsManager {
         return esVersionMap;
     }
 
-    public List<ProductDoc> queryByParam(ProductQuery queryParam) throws IOException {
+    public List<ProductDoc> queryByParam(ProductQuery queryParam, EsMustacheEnum mustacheEnum) throws IOException {
         if (queryParam == null) {
             throw new IllegalArgumentException("queryParam is null");
         }
@@ -170,19 +172,25 @@ public class EsManager {
             params.put("brand", JsonData.of(brand));
         }
         BigDecimal minPrice = queryParam.getMinPrice();
+        if (minPrice != null) {
+            params.put("minPrice", JsonData.of(minPrice));
+        }
         BigDecimal maxPrice = queryParam.getMaxPrice();
-        if (minPrice != null && maxPrice != null) {
-            String values = String.format("{\"gte\": %s, \"lte\": %s}", minPrice, maxPrice);
-            params.put("price", JsonData.fromJson(values));
+        if (maxPrice != null) {
+            params.put("maxPrice", JsonData.of(maxPrice));
+        }
+        Integer size = queryParam.getSize();
+        if (size != null && size > 0) {
+            params.put("size", JsonData.of(size));
         }
         // 从mustache模板中查询
-        SearchTemplateResponse<ProductDoc> productQueryV1 = esClient.searchTemplate(builder -> builder
-                        .index(EsIndexEnum.PRODUCT.getIndex())
-                        .id("product_query_v1")
+        SearchTemplateResponse<ProductDoc> productQuery = esClient.searchTemplate(builder -> builder
+                        .index(mustacheEnum.getIndexName())
+                        .id(mustacheEnum.getTemplateName())
                         .params(params),
                 ProductDoc.class
         );
-        return productQueryV1.hits().hits()
+        return productQuery.hits().hits()
                 .stream()
                 .map(Hit::source)
                 .filter(Objects::nonNull)

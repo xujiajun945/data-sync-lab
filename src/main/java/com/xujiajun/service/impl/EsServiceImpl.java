@@ -46,6 +46,15 @@ public class EsServiceImpl implements EsService {
 
     @Override
     public void mockAndTestUpsertWithExternalVersion(Long id, Long version, BigDecimal price) {
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("id must be > 0");
+        }
+        if (version == null || version <= 0) {
+            throw new IllegalArgumentException("version must be > 0");
+        }
+        if (price == null || price.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("price must be >= 0");
+        }
         Product product = new Product();
         product.setId(id);
         product.setVersion(version);
@@ -62,6 +71,12 @@ public class EsServiceImpl implements EsService {
             propagation = Propagation.REQUIRED, isolation = Isolation.REPEATABLE_READ)
     @Override
     public void updatePrice(Long productId, BigDecimal newPrice) {
+        if (productId == null || productId <= 0) {
+            throw new IllegalArgumentException("productId must be > 0");
+        }
+        if (newPrice == null || newPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("newPrice must be >= 0");
+        }
         int effectiveRows = productMapper.updatePriceByVersion(productId, newPrice);
         if (effectiveRows == 0) {
             throw new IllegalArgumentException("update price failed, productId=" + productId);
@@ -73,16 +88,27 @@ public class EsServiceImpl implements EsService {
         outbox.setOpType(SyncOutboxOpTypeEnum.UPSERT.getOpType());
         outbox.setBizVersion(product.getVersion());
         outbox.setStatus(SyncOutboxStatusEnum.NEW.getStatus());
+        outbox.setRetryCount(0);
         outbox.setNextRetryTime(LocalDateTime.now());
         syncOutboxMapper.insert(outbox);
-        // 确认事务提交后执行缓存操作
+        // 确认事务提交后执行缓存操作与发送MQ，两者异常互不阻断
         TxUtils.afterCommitAsync(
                 () -> {
-                    // 删缓存
-                    valkeyTemplate.delete(CacheEnum.PRODUCT_DETAIL.getKey() + product.getId());
-                    // 发mq
-                    SyncOutbox outboxFromDb = syncOutboxMapper.getById(outbox.getId());
-                    syncOutboxManager.batchSync(List.of(outboxFromDb));
+                    try {
+                        // 删缓存
+                        valkeyTemplate.delete(CacheEnum.PRODUCT_DETAIL.getKey() + product.getId());
+                    } catch (Exception e) {
+                        log.error("delete valkey cache failed, productId={}", product.getId(), e);
+                    }
+                    try {
+                        // 发mq
+                        SyncOutbox outboxFromDb = syncOutboxMapper.getById(outbox.getId());
+                        if (outboxFromDb != null) {
+                            syncOutboxManager.batchSync(List.of(outboxFromDb));
+                        }
+                    } catch (Exception e) {
+                        log.error("send outbox mq failed, outboxId={}", outbox.getId(), e);
+                    }
                 },
                 (e -> log.error("async task failed", e))
         );

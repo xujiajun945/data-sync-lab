@@ -142,6 +142,7 @@
         </set>
         WHERE
             id = #{id}
+            AND `status` != 'SENT'
     </update>
 
 </mapper>
