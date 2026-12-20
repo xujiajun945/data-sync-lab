@@ -4,6 +4,25 @@ server:
 spring:
   application:
     name: data-sync-lab
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 192.168.31.103:8848
+        username: nacos
+        password: xujiajun945
+        namespace: dev
+        group: data-sync-lab
+        cluster-name: wh
+        service: ${spring.application.name}
+      config:
+        server-addr: 192.168.31.103:8848
+        username: nacos
+        password: xujiajun945
+        namespace: dev
+        group: data-sync-lab
+        cluster-name: wh
+        import-check:
+          enabled: false
   data:
     valkey:
       host: 192.168.31.103
